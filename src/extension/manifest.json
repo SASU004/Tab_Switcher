@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Switcher",
+  "version": "2.0.0",
+  "description": "A Windows Alt+Tab-inspired tab switcher for Chrome.",
+  "permissions": ["tabs", "storage", "scripting", "activeTab"],
+  "background": {
+    "service_worker": "serviceWorker.js"
+  },
+  "action": {
+    "default_title": "Tab Switcher settings"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "open-switcher": {
+      "description": "Open the tab switcher"
+    }
+  }
+}
