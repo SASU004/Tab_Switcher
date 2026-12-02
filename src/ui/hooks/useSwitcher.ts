@@ -12,6 +12,10 @@ export interface SwitcherSelection {
   /** Position of the selection in MRU order, or `-1` when nothing is selected. */
   selectedIndex: number;
   selectTabId: (tabId: TabId) => void;
+  selectNext: () => void;
+  selectPrevious: () => void;
+  selectFirst: () => void;
+  selectLast: () => void;
   /** Returns the selection to the most recently used tab (index 0). */
   resetSelection: () => void;
 }
@@ -22,7 +26,7 @@ export interface SwitcherSelection {
  * Selection is tracked by tab ID, not array position, so it follows the tab
  * when MRU order changes. The default selection is the most recently used tab
  * (index 0); if the selected tab disappears, selection falls back to it.
- * Keyboard handling and DOM focus belong to Phase 4.
+ * Phase 4 maps keyboard input onto these operations.
  */
 export function useSwitcher(tabs: readonly SwitcherTab[]): SwitcherSelection {
   const [requestedTabId, setRequestedTabId] = useState<TabId | null>(null);
@@ -39,9 +43,44 @@ export function useSwitcher(tabs: readonly SwitcherTab[]): SwitcherSelection {
     setRequestedTabId(tabId);
   }, []);
 
+  const selectAt = useCallback(
+    (index: number) => {
+      const tab = tabs[index];
+      if (tab) {
+        setRequestedTabId(tab.tabId);
+      }
+    },
+    [tabs],
+  );
+
+  const selectNext = useCallback(() => {
+    selectAt(Math.min(selectedIndex + 1, tabs.length - 1));
+  }, [selectAt, selectedIndex, tabs.length]);
+
+  const selectPrevious = useCallback(() => {
+    selectAt(Math.max(selectedIndex - 1, 0));
+  }, [selectAt, selectedIndex]);
+
+  const selectFirst = useCallback(() => {
+    selectAt(0);
+  }, [selectAt]);
+
+  const selectLast = useCallback(() => {
+    selectAt(tabs.length - 1);
+  }, [selectAt, tabs.length]);
+
   const resetSelection = useCallback(() => {
     setRequestedTabId(null);
   }, []);
 
-  return { selectedTabId, selectedIndex, selectTabId, resetSelection };
+  return {
+    selectedTabId,
+    selectedIndex,
+    selectTabId,
+    selectNext,
+    selectPrevious,
+    selectFirst,
+    selectLast,
+    resetSelection,
+  };
 }

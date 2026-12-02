@@ -16,8 +16,13 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       provider: 'v8',
-      include: ['src/core/**/*.ts', 'src/ui/lib/**/*.ts'],
-      exclude: ['src/**/*.test.ts'],
+      include: [
+        'src/core/**/*.ts',
+        'src/ui/lib/**/*.ts',
+        'src/ui/hooks/**/*.ts',
+        'src/ui/components/**/*.tsx',
+      ],
+      exclude: ['src/**/*.test.{ts,tsx}'],
       reporter: ['text', 'html'],
     },
   },

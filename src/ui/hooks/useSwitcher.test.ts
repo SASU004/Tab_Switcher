@@ -101,6 +101,49 @@ describe('useSwitcher', () => {
     expect(result.current.selectedIndex).toBe(0);
   });
 
+  it('moves the selection forward and backward without wrapping', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3)));
+
+    act(() => result.current.selectNext());
+    expect(result.current.selectedTabId).toBe(2);
+    act(() => result.current.selectNext());
+    expect(result.current.selectedTabId).toBe(3);
+    act(() => result.current.selectNext());
+    expect(result.current.selectedTabId).toBe(3);
+
+    act(() => result.current.selectPrevious());
+    expect(result.current.selectedTabId).toBe(2);
+    act(() => result.current.selectPrevious());
+    act(() => result.current.selectPrevious());
+    expect(result.current.selectedTabId).toBe(1);
+  });
+
+  it('jumps to the first and last entries', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3)));
+
+    act(() => result.current.selectLast());
+    expect(result.current.selectedTabId).toBe(3);
+    expect(result.current.selectedIndex).toBe(2);
+
+    act(() => result.current.selectFirst());
+    expect(result.current.selectedTabId).toBe(1);
+    expect(result.current.selectedIndex).toBe(0);
+  });
+
+  it('treats movement on an empty order as a no-op', () => {
+    const { result } = renderHook(() => useSwitcher(tabs()));
+
+    act(() => {
+      result.current.selectNext();
+      result.current.selectPrevious();
+      result.current.selectFirst();
+      result.current.selectLast();
+    });
+
+    expect(result.current.selectedTabId).toBeNull();
+    expect(result.current.selectedIndex).toBe(-1);
+  });
+
   it('reports no selection for an empty MRU order', () => {
     const { result } = renderHook(() => useSwitcher(tabs()));
 
