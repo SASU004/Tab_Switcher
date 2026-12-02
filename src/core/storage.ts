@@ -76,3 +76,22 @@ export async function setSessionValue<T>(key: string, value: T): Promise<void> {
 export async function removeSessionValue(key: string): Promise<void> {
   await getBrowser().storage.session.remove(key);
 }
+
+/** Batch read used by the session-scoped thumbnail cache. */
+export async function getSessionValues<T>(keys: readonly string[]): Promise<Record<string, T>> {
+  if (keys.length === 0) {
+    return {};
+  }
+
+  const stored = await getBrowser().storage.session.get([...keys]);
+  return stored as Record<string, T>;
+}
+
+/** Batch delete used by thumbnail eviction. */
+export async function removeSessionValues(keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) {
+    return;
+  }
+
+  await getBrowser().storage.session.remove([...keys]);
+}

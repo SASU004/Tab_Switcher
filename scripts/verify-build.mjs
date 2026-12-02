@@ -120,6 +120,14 @@ if (failures.length === 0) {
     'serviceWorker.js persists MRU order and reconstructs on startup',
     serviceWorkerSource.includes('mruOrder') && serviceWorkerSource.includes('onStartup'),
   );
+  check(
+    'serviceWorker.js attempts thumbnail capture on command',
+    serviceWorkerSource.includes('captureVisibleTab'),
+  );
+  check(
+    'serviceWorker.js keeps the thumbnail cache session-scoped',
+    serviceWorkerSource.includes('thumbnail:') && serviceWorkerSource.includes('onUpdated'),
+  );
 
   const distFiles = readdirSync(distDir, { recursive: true }).filter(
     (file) => typeof file === 'string' && statSync(join(distDir, file)).isFile(),

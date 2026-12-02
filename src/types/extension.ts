@@ -29,3 +29,6 @@ export type SwitcherMessage =
   | { type: 'switcher-closed' };
 
 export type SwitcherMessageType = SwitcherMessage['type'];
+
+/** Session-cached thumbnail data URLs, keyed by tab ID. */
+export type ThumbnailMap = Readonly<Record<number, string>>;

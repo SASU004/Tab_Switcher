@@ -18,6 +18,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'src/core/**/*.ts',
+        'src/extension/api/**/*.ts',
         'src/ui/lib/**/*.ts',
         'src/ui/hooks/**/*.ts',
         'src/ui/components/**/*.tsx',

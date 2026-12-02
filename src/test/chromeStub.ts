@@ -16,17 +16,27 @@ export function createStorageArea(): StorageArea {
   const data = new Map<string, unknown>();
 
   const area: StorageAreaStub = {
-    get: vi.fn((key: string) =>
-      Promise.resolve(data.has(key) ? { [key]: data.get(key) } : {}),
-    ),
+    get: vi.fn((keys: string | string[]) => {
+      const requested = Array.isArray(keys) ? keys : [keys];
+      const result: Record<string, unknown> = {};
+      for (const key of requested) {
+        if (data.has(key)) {
+          result[key] = data.get(key);
+        }
+      }
+      return Promise.resolve(result);
+    }),
     set: vi.fn((items: Record<string, unknown>) => {
       for (const [key, value] of Object.entries(items)) {
         data.set(key, value);
       }
       return Promise.resolve();
     }),
-    remove: vi.fn((key: string) => {
-      data.delete(key);
+    remove: vi.fn((keys: string | string[]) => {
+      const requested = Array.isArray(keys) ? keys : [keys];
+      for (const key of requested) {
+        data.delete(key);
+      }
       return Promise.resolve();
     }),
     clear: vi.fn(() => {
@@ -87,12 +97,18 @@ export function installChromeStub() {
       query: vi.fn(
         (_queryInfo?: chrome.tabs.QueryInfo): Promise<chrome.tabs.Tab[]> => Promise.resolve([]),
       ),
+      captureVisibleTab: vi.fn((): Promise<string> => Promise.resolve('')),
       onActivated: createEventStub<[chrome.tabs.OnActivatedInfo]>(),
       onCreated: createEventStub<[chrome.tabs.Tab]>(),
       onRemoved: createEventStub<[number, chrome.tabs.OnRemovedInfo]>(),
+      onUpdated: createEventStub<[number, chrome.tabs.OnUpdatedInfo, chrome.tabs.Tab]>(),
     },
     windows: {
       WINDOW_ID_NONE: -1,
+      getLastFocused: vi.fn(
+        (): Promise<chrome.windows.Window> =>
+          Promise.resolve({ id: 1, focused: true, alwaysOnTop: false, incognito: false }),
+      ),
       onFocusChanged: createEventStub<[number]>(),
     },
     runtime: {

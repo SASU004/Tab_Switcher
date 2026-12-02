@@ -4,6 +4,10 @@ import {
   registerTabTracking,
   validatePersistedMru,
 } from '@/core/tabManager';
+import {
+  attemptActiveWindowCapture,
+  registerThumbnailInvalidation,
+} from '@/extension/api/tabApi';
 import { SWITCHER_COMMAND } from '@/types/extension';
 
 const browser = getBrowser();
@@ -15,6 +19,7 @@ function reportFailure(error: unknown): void {
 // Listeners are registered synchronously so Chrome can wake the suspended
 // service worker for tab/window events.
 registerTabTracking(browser);
+registerThumbnailInvalidation(browser);
 
 // Re-validate the persisted order on every worker start; storage is the source
 // of truth across MV3 suspension.
@@ -41,6 +46,15 @@ browser.commands.onCommand.addListener((command) => {
     return;
   }
 
-  // Later phases resolve the active tab, capture, and inject the overlay here.
-  console.info('[tab-switcher] switcher command received; overlay injection is not implemented yet.');
+  // The capture attempt is independent of overlay injection: a successful
+  // capture is cached even when the page cannot host the overlay.
+  void attemptActiveWindowCapture()
+    .then((dataUrl) => {
+      console.info(
+        `[tab-switcher] switcher capture ${dataUrl ? 'succeeded' : 'unavailable'}; overlay injection is not implemented yet.`,
+      );
+    })
+    .catch((error: unknown) => {
+      console.error('[tab-switcher] switcher command failed', error);
+    });
 });

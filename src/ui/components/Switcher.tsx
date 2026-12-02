@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef } from 'react';
-import type { TabSummary } from '@/types/extension';
+import type { TabSummary, ThumbnailMap } from '@/types/extension';
 import { useKeyboard } from '@/ui/hooks/useKeyboard';
 import { useSwitcher } from '@/ui/hooks/useSwitcher';
+import { getThumbnailForTab } from '@/ui/lib/utils';
 import { SwitcherEntry } from './SwitcherEntry';
 
 export interface SwitcherProps {
   /** Tabs in MRU order, most recently used first. */
   tabs: readonly TabSummary[];
+  /** Session-cached thumbnails supplied by the service worker. */
+  thumbnails?: ThumbnailMap;
   onActivate: (tabId: number, windowId: number) => void;
   onCancel: () => void;
 }
@@ -19,7 +22,7 @@ export interface SwitcherProps {
  * focus cannot leave the overlay while it is open. Activation and overlay
  * lifecycle are delegated through `onActivate`/`onCancel`.
  */
-export function Switcher({ tabs, onActivate, onCancel }: SwitcherProps) {
+export function Switcher({ tabs, thumbnails, onActivate, onCancel }: SwitcherProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const idPrefix = useId();
@@ -96,6 +99,7 @@ export function Switcher({ tabs, onActivate, onCancel }: SwitcherProps) {
               id={`${idPrefix}-tab-${tab.tabId}`}
               tab={tab}
               selected={index === selectedIndex}
+              thumbnail={getThumbnailForTab(thumbnails, tab.tabId)}
               onActivate={(tabId) => onActivate(tabId, tab.windowId)}
             />
           ))}

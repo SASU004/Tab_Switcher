@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { TabSummary } from '@/types/extension';
+import type { TabSummary, ThumbnailMap } from '@/types/extension';
 import { Switcher } from './Switcher';
 
 const TABS: TabSummary[] = [
@@ -9,10 +9,20 @@ const TABS: TabSummary[] = [
   { tabId: 3, windowId: 20, title: 'Music', favIconUrl: null },
 ];
 
-function renderSwitcher(tabs: readonly TabSummary[] = TABS) {
+function renderSwitcher(
+  tabs: readonly TabSummary[] = TABS,
+  thumbnails?: ThumbnailMap,
+) {
   const onActivate = vi.fn();
   const onCancel = vi.fn();
-  const view = render(<Switcher tabs={tabs} onActivate={onActivate} onCancel={onCancel} />);
+  const view = render(
+    <Switcher
+      tabs={tabs}
+      thumbnails={thumbnails}
+      onActivate={onActivate}
+      onCancel={onCancel}
+    />,
+  );
 
   return { ...view, onActivate, onCancel };
 }
@@ -138,6 +148,17 @@ describe('Switcher', () => {
 
     expect(pageButton).toHaveFocus();
     pageButton.remove();
+  });
+
+  it('renders cached thumbnails and removes them on unmount', () => {
+    const thumb = 'data:image/jpeg;base64,abc';
+    const { container, unmount } = renderSwitcher(TABS, { 1: thumb });
+
+    expect(container.querySelector(`img[src="${thumb}"]`)).not.toBeNull();
+
+    unmount();
+
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it('renders a visible, theme-aware focus ring on the selected entry', () => {

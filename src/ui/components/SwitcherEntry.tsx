@@ -1,22 +1,35 @@
 import { useState } from 'react';
 import type { TabSummary } from '@/types/extension';
 import { cn } from '@/ui/lib/cn';
+import { getFaviconUrl, getTitleInitial, normalizeTitle, truncateTitle } from '@/ui/lib/utils';
 
 export interface SwitcherEntryProps {
   id: string;
   tab: TabSummary;
   selected: boolean;
+  /** Session-cached thumbnail for this tab, if one is available. */
+  thumbnail?: string | null;
   onActivate: (tabId: number) => void;
 }
 
 /**
- * A single MRU entry with favicon, title fallback, hover and selected styling
- * (REBUILD_PLAN.md, Phase 4).
+ * A single MRU entry. Display falls back in order: thumbnail → favicon +
+ * title → title only → placeholder glyph (REBUILD_PLAN.md, Section H).
  */
-export function SwitcherEntry({ id, tab, selected, onActivate }: SwitcherEntryProps) {
+export function SwitcherEntry({
+  id,
+  tab,
+  selected,
+  thumbnail = null,
+  onActivate,
+}: SwitcherEntryProps) {
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const [faviconFailed, setFaviconFailed] = useState(false);
-  const title = tab.title.trim() || 'Untitled tab';
-  const initial = title.charAt(0).toUpperCase();
+  const title = normalizeTitle(tab.title);
+  const faviconUrl = getFaviconUrl(tab.favIconUrl);
+  const showThumbnail = thumbnail !== null && !thumbnailFailed;
+  const showFavicon = !showThumbnail && faviconUrl !== null && !faviconFailed;
+  const showPlaceholder = !showThumbnail && !showFavicon && tab.title.trim() === '';
 
   return (
     <li
@@ -32,22 +45,31 @@ export function SwitcherEntry({ id, tab, selected, onActivate }: SwitcherEntryPr
       onClick={() => onActivate(tab.tabId)}
       title={tab.title}
     >
-      {tab.favIconUrl !== null && !faviconFailed ? (
+      {showThumbnail && (
         <img
-          src={tab.favIconUrl}
+          src={thumbnail}
+          alt=""
+          className="h-12 w-20 shrink-0 rounded-md border border-border object-cover"
+          onError={() => setThumbnailFailed(true)}
+        />
+      )}
+      {showFavicon && (
+        <img
+          src={faviconUrl}
           alt=""
           className="size-4 shrink-0 rounded-sm"
           onError={() => setFaviconFailed(true)}
         />
-      ) : (
+      )}
+      {showPlaceholder && (
         <span
           aria-hidden="true"
           className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-muted-foreground/20 text-[10px] font-medium"
         >
-          {initial}
+          {getTitleInitial(tab.title)}
         </span>
       )}
-      <span className="truncate">{title}</span>
+      <span className="min-w-0 flex-1 truncate">{truncateTitle(title)}</span>
     </li>
   );
 }
