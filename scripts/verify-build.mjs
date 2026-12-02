@@ -88,6 +88,23 @@ if (failures.length === 0) {
     }
   }
 
+  const optionsScriptRef = assetRefs.find((assetRef) => assetRef.endsWith('.js'));
+  if (optionsScriptRef) {
+    const optionsSource = read(optionsScriptRef.slice(1));
+    check(
+      'options bundle registers all five themes',
+      ['aero-glass', 'windows-fluent', 'macos-frost', 'midnight', 'minimal'].every((theme) =>
+        optionsSource.includes(theme),
+      ),
+    );
+    check(
+      'options bundle applies theme CSS variables',
+      optionsSource.includes('--theme-selection-bg') &&
+        optionsSource.includes('--theme-blur') &&
+        optionsSource.includes('selectedThemeName'),
+    );
+  }
+
   const serviceWorkerSource = assertClassicScript('serviceWorker.js');
   const contentScriptSource = assertClassicScript('contentScript.js');
 

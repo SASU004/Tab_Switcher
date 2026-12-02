@@ -1,10 +1,11 @@
+import type { ThemeName } from './theme';
+
 /**
- * Storage-backed settings. Phase 1 covers only the preferences required to
- * persist onboarding and the reduce-motion flag; theme/preference fields are
- * added by later phases without changing the storage keys.
+ * Storage-backed settings. `selectedThemeName: null` means "use the default
+ * theme", which keeps upgraded installs working without a migration.
  */
 export interface Settings {
-  selectedThemeName: string | null;
+  selectedThemeName: ThemeName | null;
   reduceMotion: boolean;
   onboardingCompleted: boolean;
 }

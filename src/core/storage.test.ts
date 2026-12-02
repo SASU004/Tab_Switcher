@@ -44,6 +44,13 @@ describe('parseSettings', () => {
     expect(parseSettings({ selectedThemeName: 42 })).toEqual(DEFAULT_SETTINGS);
   });
 
+  it('rejects theme names that are not in the registry', () => {
+    expect(parseSettings({ selectedThemeName: 'unknown-theme' })).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings({ selectedThemeName: 'windows-fluent' }).selectedThemeName).toBe(
+      'windows-fluent',
+    );
+  });
+
   it('keeps valid booleans', () => {
     expect(parseSettings({ reduceMotion: true, onboardingCompleted: true })).toEqual({
       selectedThemeName: null,
@@ -60,7 +67,7 @@ describe('settings storage', () => {
 
   it('normalizes settings before persisting them', async () => {
     const saved = await saveSettings({
-      selectedThemeName: '  midnight ',
+      selectedThemeName: 'midnight',
       reduceMotion: true,
       onboardingCompleted: false,
     });

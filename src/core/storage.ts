@@ -1,4 +1,5 @@
 import type { Settings, SettingsPatch } from '@/types/storage';
+import { isThemeName } from '@/types/theme';
 import { getBrowser } from './browserAdapter';
 import { isRecord } from './guards';
 
@@ -21,10 +22,11 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
  */
 export function parseSettings(raw: unknown): Settings {
   const source = isRecord(raw) ? raw : {};
-  const themeName = typeof source.selectedThemeName === 'string' ? source.selectedThemeName.trim() : '';
+  const themeName =
+    typeof source.selectedThemeName === 'string' ? source.selectedThemeName.trim() : '';
 
   return {
-    selectedThemeName: themeName === '' ? null : themeName,
+    selectedThemeName: isThemeName(themeName) ? themeName : null,
     reduceMotion:
       typeof source.reduceMotion === 'boolean' ? source.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
     onboardingCompleted:

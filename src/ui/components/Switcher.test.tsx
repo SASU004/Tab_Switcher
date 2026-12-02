@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabSummary, ThumbnailMap } from '@/types/extension';
+import { ThemeProvider } from '@/ui/themes/ThemeProvider';
 import { Switcher } from './Switcher';
 
 const TABS: TabSummary[] = [
@@ -168,6 +169,38 @@ describe('Switcher', () => {
 
     expect(selected.className).toContain('ring-2');
     expect(selected.className).toContain('ring-ring');
+  });
+
+  it('restyles the modal immediately when the theme changes', () => {
+    const { rerender } = render(
+      <ThemeProvider themeName="minimal">
+        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole('listbox').style.backdropFilter).toBe('blur(0px)');
+
+    rerender(
+      <ThemeProvider themeName="midnight">
+        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByRole('listbox').style.backdropFilter).toBe('blur(10px)');
+    expect(document.querySelector('[data-theme="midnight"]')).not.toBeNull();
+  });
+
+  it('disables its animation when reduce motion is enabled', () => {
+    render(
+      <ThemeProvider themeName="midnight" reduceMotion>
+        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+      </ThemeProvider>,
+    );
+
+    const listbox = screen.getByRole('listbox');
+
+    // A disabled transition keeps the first painted frame at the final state.
+    expect(listbox.style.opacity || '1').toBe('1');
   });
 
   it('handles an empty tab list without activating anything', () => {

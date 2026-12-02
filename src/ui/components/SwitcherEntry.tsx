@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { TabSummary } from '@/types/extension';
 import { cn } from '@/ui/lib/cn';
 import { getFaviconUrl, getTitleInitial, normalizeTitle, truncateTitle } from '@/ui/lib/utils';
+import { useTheme } from '@/ui/themes/themeContext';
 
 export interface SwitcherEntryProps {
   id: string;
@@ -25,6 +26,13 @@ export function SwitcherEntry({
 }: SwitcherEntryProps) {
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const [faviconFailed, setFaviconFailed] = useState(false);
+  const { theme, animationsEnabled } = useTheme();
+  const transitionStyle: CSSProperties = animationsEnabled
+    ? {
+        transitionDuration: `${theme.animationDuration}ms`,
+        transitionTimingFunction: theme.animationEasing,
+      }
+    : { transitionDuration: '0ms' };
   const title = normalizeTitle(tab.title);
   const faviconUrl = getFaviconUrl(tab.favIconUrl);
   const showThumbnail = thumbnail !== null && !thumbnailFailed;
@@ -37,11 +45,12 @@ export function SwitcherEntry({
       role="option"
       aria-selected={selected}
       className={cn(
-        'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm',
+        'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
         selected
           ? 'bg-accent text-accent-foreground ring-2 ring-ring'
           : 'text-popover-foreground hover:bg-muted',
       )}
+      style={transitionStyle}
       onClick={() => onActivate(tab.tabId)}
       title={tab.title}
     >

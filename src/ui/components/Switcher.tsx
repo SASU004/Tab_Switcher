@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
+import { motion } from 'motion/react';
 import type { TabSummary, ThumbnailMap } from '@/types/extension';
 import { useKeyboard } from '@/ui/hooks/useKeyboard';
 import { useSwitcher } from '@/ui/hooks/useSwitcher';
 import { getThumbnailForTab } from '@/ui/lib/utils';
+import { themeShadow } from '@/ui/themes/baseTheme';
+import { getThemeMotion, useTheme } from '@/ui/themes/themeContext';
 import { SwitcherEntry } from './SwitcherEntry';
 
 export interface SwitcherProps {
@@ -26,6 +29,8 @@ export function Switcher({ tabs, thumbnails, onActivate, onCancel }: SwitcherPro
   const listRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const idPrefix = useId();
+  const { theme, animationsEnabled } = useTheme();
+  const motionTransition = getThemeMotion(theme, animationsEnabled);
   const {
     selectedTabId,
     selectedIndex,
@@ -83,14 +88,27 @@ export function Switcher({ tabs, thumbnails, onActivate, onCancel }: SwitcherPro
     selectedTabId === null ? undefined : `${idPrefix}-tab-${selectedTabId}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 p-6">
-      <div
+    <motion.div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 p-6"
+      initial={animationsEnabled ? { opacity: 0 } : false}
+      animate={{ opacity: 1 }}
+      transition={motionTransition}
+    >
+      <motion.div
         ref={listRef}
         role="listbox"
         aria-label="Open tabs"
         aria-activedescendant={selectedEntryId}
         tabIndex={-1}
-        className="max-h-[70vh] w-[min(90vw,36rem)] overflow-y-auto rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl outline-none"
+        className="max-h-[70vh] w-[min(90vw,36rem)] overflow-y-auto rounded-xl border border-border bg-popover p-2 text-popover-foreground outline-none"
+        style={{
+          backdropFilter: `blur(${theme.blurStrength}px)`,
+          backgroundImage: theme.surfaceGradient,
+          boxShadow: themeShadow(theme),
+        }}
+        initial={animationsEnabled ? { opacity: 0, scale: 0.98, y: -6 } : false}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={motionTransition}
       >
         <ul role="presentation" className="flex flex-col gap-0.5">
           {tabs.map((tab, index) => (
@@ -107,7 +125,7 @@ export function Switcher({ tabs, thumbnails, onActivate, onCancel }: SwitcherPro
         {tabs.length === 0 && (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">No open tabs</p>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

@@ -22,6 +22,7 @@ export default defineConfig({
         'src/ui/lib/**/*.ts',
         'src/ui/hooks/**/*.ts',
         'src/ui/components/**/*.tsx',
+        'src/ui/themes/**/*.{ts,tsx}',
       ],
       exclude: ['src/**/*.test.{ts,tsx}'],
       reporter: ['text', 'html'],
