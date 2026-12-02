@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   OVERLAY_HOST_ID,
+  OVERLAY_MOUNT_ATTRIBUTE,
   OVERLAY_SINGLETON_KEY,
   createOverlayHost,
+  getOverlayMountPoint,
   mountOverlay,
+  removeOverlay,
 } from './overlayHost';
 
 const CSS = ':host{--background:#fff}.rounded-lg{border-radius:0.5rem}';
@@ -53,12 +56,12 @@ describe('createOverlayHost', () => {
     expect(readShadowCss(host)).toContain('--background');
   });
 
-  it('renders the placeholder with compiled Tailwind classes', () => {
+  it('exposes an interactive mount point for React', () => {
     const host = createOverlayHost(CSS);
-    const placeholder = host.shadowRoot?.querySelector('div');
+    const mountPoint = getOverlayMountPoint(host);
 
-    expect(placeholder?.className).toContain('rounded-lg');
-    expect(placeholder?.className).toContain('bg-background');
+    expect(host.shadowRoot?.querySelector(`[${OVERLAY_MOUNT_ATTRIBUTE}]`)).toBe(mountPoint);
+    expect(mountPoint?.className).toContain('pointer-events-auto');
   });
 });
 
@@ -87,5 +90,16 @@ describe('mountOverlay', () => {
     expect(second).not.toBeNull();
     expect(second).not.toBe(first);
     expect(document.querySelectorAll(`#${OVERLAY_HOST_ID}`)).toHaveLength(1);
+  });
+
+  it('removes the host and clears the singleton marker', () => {
+    const host = mountOverlay(CSS);
+
+    removeOverlay(host);
+
+    expect(document.querySelectorAll(`#${OVERLAY_HOST_ID}`)).toHaveLength(0);
+    expect(
+      (globalThis as unknown as Record<string, unknown>)[OVERLAY_SINGLETON_KEY],
+    ).toBeUndefined();
   });
 });

@@ -1,6 +1,17 @@
-import type { SwitcherMessage, TabSummary } from '@/types/extension';
+import type { SwitcherInvokeMode, SwitcherMessage, TabSummary } from '@/types/extension';
 import { getBrowser } from './browserAdapter';
 import { isRecord } from './guards';
+
+const INVOKE_MODES: ReadonlySet<SwitcherInvokeMode> = new Set<SwitcherInvokeMode>([
+  'probe',
+  'arm',
+  'show',
+  'advance',
+]);
+
+function isInvokeMode(value: unknown): value is SwitcherInvokeMode {
+  return typeof value === 'string' && INVOKE_MODES.has(value as SwitcherInvokeMode);
+}
 
 const MESSAGE_TYPES: ReadonlySet<string> = new Set<SwitcherMessage['type']>([
   'switcher-invoke',
@@ -12,6 +23,7 @@ const MESSAGE_TYPES: ReadonlySet<string> = new Set<SwitcherMessage['type']>([
   'activate-tab',
   'cancel-switcher',
   'switcher-closed',
+  'switcher-close',
 ]);
 
 function isTabSummary(value: unknown): value is TabSummary {
@@ -43,7 +55,11 @@ export function isSwitcherMessage(value: unknown): value is SwitcherMessage {
       return (
         Array.isArray(value.tabs) &&
         value.tabs.every(isTabSummary) &&
-        (value.selectedTabId === null || typeof value.selectedTabId === 'number')
+        (value.selectedTabId === null || typeof value.selectedTabId === 'number') &&
+        (value.themeName === undefined ||
+          value.themeName === null ||
+          typeof value.themeName === 'string') &&
+        (value.reduceMotion === undefined || typeof value.reduceMotion === 'boolean')
       );
     case 'thumbnail':
       return (
@@ -53,8 +69,14 @@ export function isSwitcherMessage(value: unknown): value is SwitcherMessage {
     case 'activate-tab':
       return typeof value.tabId === 'number' && typeof value.windowId === 'number';
     case 'switcher-invoke':
+      return (
+        (value.tabId === undefined || typeof value.tabId === 'number') &&
+        (value.windowId === undefined || typeof value.windowId === 'number') &&
+        (value.mode === undefined || isInvokeMode(value.mode))
+      );
     case 'cancel-switcher':
     case 'switcher-closed':
+    case 'switcher-close':
       return true;
     default:
       return false;
@@ -68,7 +90,7 @@ export async function sendRuntimeMessage(message: SwitcherMessage): Promise<unkn
 export type SwitcherMessageHandler = (
   message: SwitcherMessage,
   sender: chrome.runtime.MessageSender,
-) => void | Promise<unknown>;
+) => unknown;
 
 /** Subscribes to switcher messages; returns an unsubscribe function. */
 export function onSwitcherMessage(handler: SwitcherMessageHandler): () => void {
@@ -85,6 +107,10 @@ export function onSwitcherMessage(handler: SwitcherMessageHandler): () => void {
     if (result instanceof Promise) {
       result.then(sendResponse, () => sendResponse(undefined));
       return true;
+    }
+
+    if (result !== undefined) {
+      sendResponse(result);
     }
 
     return undefined;

@@ -16,6 +16,9 @@
   },
   "commands": {
     "open-switcher": {
+      "suggested_key": {
+        "default": "Alt+Q"
+      },
       "description": "Open the tab switcher"
     }
   }

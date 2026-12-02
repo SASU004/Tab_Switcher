@@ -1,11 +1,9 @@
 import switcherCss from '@/ui/styles.css?inline';
-import { mountOverlay } from './overlayHost';
+import { bootstrapOverlayController } from './overlayController';
 
 /**
- * Phase 1 overlay bootstrap placeholder.
- *
- * Proves the build contract (self-contained classic bundle) and the Shadow DOM
- * styling approach (Tailwind CSS adopted inside the shadow root) without
- * implementing the switcher UI, keyboard handling, or MRU logic.
+ * Injected on demand. The controller is a singleton in the isolated world:
+ * repeated injection reuses it, while the Shadow DOM host and React root are
+ * created only while the switcher is open.
  */
-mountOverlay(switcherCss);
+bootstrapOverlayController(switcherCss);

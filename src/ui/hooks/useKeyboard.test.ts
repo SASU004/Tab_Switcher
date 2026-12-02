@@ -24,7 +24,6 @@ function handlers(): UseKeyboardOptions {
     onFirst: vi.fn(),
     onLast: vi.fn(),
     onConfirm: vi.fn(),
-    onCancel: vi.fn(),
   };
 }
 
@@ -48,7 +47,11 @@ describe('mapSwitcherKey', () => {
     expect(mapSwitcherKey(keyEvent({ key: 'Home' }))).toBe('first');
     expect(mapSwitcherKey(keyEvent({ key: 'End' }))).toBe('last');
     expect(mapSwitcherKey(keyEvent({ key: 'Enter' }))).toBe('confirm');
-    expect(mapSwitcherKey(keyEvent({ key: 'Escape' }))).toBe('cancel');
+  });
+
+  it('does not map Escape to an exit action', () => {
+    expect(mapSwitcherKey(keyEvent({ key: 'Escape' }))).toBeNull();
+    expect(mapSwitcherKey(keyEvent({ key: 'Esc' }))).toBeNull();
   });
 
   it('ignores keys that do not belong to the switcher', () => {
@@ -79,14 +82,12 @@ describe('useKeyboard', () => {
     press('Home');
     press('End');
     press('Enter');
-    press('Escape');
 
     expect(options.onNext).toHaveBeenCalledTimes(1);
     expect(options.onPrevious).toHaveBeenCalledTimes(2);
     expect(options.onFirst).toHaveBeenCalledTimes(1);
     expect(options.onLast).toHaveBeenCalledTimes(1);
     expect(options.onConfirm).toHaveBeenCalledTimes(1);
-    expect(options.onCancel).toHaveBeenCalledTimes(1);
     expect(down.defaultPrevented).toBe(true);
     expect(up.defaultPrevented).toBe(true);
   });

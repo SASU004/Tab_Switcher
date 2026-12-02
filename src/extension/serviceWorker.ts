@@ -1,25 +1,37 @@
 import { getBrowser } from '@/core/browserAdapter';
+import { onSwitcherMessage } from '@/core/messaging';
 import {
   reconstructMruFromLiveTabs,
   registerTabTracking,
   validatePersistedMru,
 } from '@/core/tabManager';
-import {
-  attemptActiveWindowCapture,
-  registerThumbnailInvalidation,
-} from '@/extension/api/tabApi';
+import { registerThumbnailInvalidation } from '@/extension/api/tabApi';
+import { createSwitcherService } from '@/extension/switcherService';
 import { SWITCHER_COMMAND } from '@/types/extension';
 
 const browser = getBrowser();
+const switcherService = createSwitcherService(browser);
 
 function reportFailure(error: unknown): void {
-  console.error('[tab-switcher] MRU persistence failed', error);
+  console.error('[tab-switcher] service worker operation failed', error);
 }
 
 // Listeners are registered synchronously so Chrome can wake the suspended
 // service worker for tab/window events.
 registerTabTracking(browser);
 registerThumbnailInvalidation(browser);
+
+// Overlay session bookkeeping and message routing.
+onSwitcherMessage((message, sender) => switcherService.handleMessage(message, sender));
+browser.tabs.onActivated.addListener((info) => {
+  switcherService.handleTabActivated(info.tabId);
+});
+browser.tabs.onRemoved.addListener((tabId) => {
+  switcherService.handleTabRemoved(tabId);
+});
+browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  switcherService.handleTabUpdated(tabId, changeInfo);
+});
 
 // Re-validate the persisted order on every worker start; storage is the source
 // of truth across MV3 suspension.
@@ -46,15 +58,7 @@ browser.commands.onCommand.addListener((command) => {
     return;
   }
 
-  // The capture attempt is independent of overlay injection: a successful
-  // capture is cached even when the page cannot host the overlay.
-  void attemptActiveWindowCapture()
-    .then((dataUrl) => {
-      console.info(
-        `[tab-switcher] switcher capture ${dataUrl ? 'succeeded' : 'unavailable'}; overlay injection is not implemented yet.`,
-      );
-    })
-    .catch((error: unknown) => {
-      console.error('[tab-switcher] switcher command failed', error);
-    });
+  // Capture, injection, reuse, and data delivery are handled by the service
+  // so cleanup stays consistent across MV3 suspension.
+  void switcherService.handleCommand().catch(reportFailure);
 });

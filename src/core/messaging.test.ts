@@ -16,6 +16,8 @@ describe('isSwitcherMessage', () => {
   it('accepts every message in the contract', () => {
     const messages = [
       { type: 'switcher-invoke' },
+      { type: 'switcher-invoke', tabId: 1, windowId: 2, mode: 'show' },
+      { type: 'switcher-invoke', tabId: 1, windowId: 2, mode: 'advance' },
       { type: 'switcher-ready', tabId: 1 },
       { type: 'switcher-ack', tabId: 1 },
       { type: 'switcher-state', open: true },
@@ -23,11 +25,14 @@ describe('isSwitcherMessage', () => {
         type: 'tab-data',
         tabs: [{ tabId: 1, windowId: 2, title: 'Tab', favIconUrl: null }],
         selectedTabId: 1,
+        themeName: 'midnight',
+        reduceMotion: true,
       },
       { type: 'thumbnail', tabId: 1, dataUrl: null },
       { type: 'activate-tab', tabId: 1, windowId: 2 },
       { type: 'cancel-switcher' },
       { type: 'switcher-closed' },
+      { type: 'switcher-close' },
     ];
 
     for (const message of messages) {
@@ -56,6 +61,16 @@ describe('isSwitcherMessage', () => {
         type: 'tab-data',
         tabs: [{ tabId: 1, windowId: 2, title: 'Tab', favIconUrl: null }],
         selectedTabId: '1',
+      }),
+    ).toBe(false);
+    expect(isSwitcherMessage({ type: 'switcher-invoke', mode: 'nope' })).toBe(false);
+    expect(isSwitcherMessage({ type: 'switcher-invoke', mode: 1 })).toBe(false);
+    expect(
+      isSwitcherMessage({
+        type: 'tab-data',
+        tabs: [],
+        selectedTabId: null,
+        reduceMotion: 'yes',
       }),
     ).toBe(false);
   });
@@ -97,6 +112,18 @@ describe('onSwitcherMessage', () => {
 
     unsubscribe();
     expect(stub.listeners).toHaveLength(0);
+  });
+
+  it('sends synchronous handler results through sendResponse', () => {
+    const handler = vi.fn(() => ({ open: true }));
+    onSwitcherMessage(handler);
+
+    const listener = stub.listeners[0];
+    const sendResponse = vi.fn();
+
+    listener?.({ type: 'switcher-invoke' }, {}, sendResponse);
+
+    expect(sendResponse).toHaveBeenCalledWith({ open: true });
   });
 
   it('resolves async handlers through sendResponse', async () => {

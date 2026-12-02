@@ -1,5 +1,6 @@
 export const OVERLAY_HOST_ID = 'tab-switcher-overlay-host';
 export const OVERLAY_SINGLETON_KEY = '__tabSwitcherOverlayId';
+export const OVERLAY_MOUNT_ATTRIBUTE = 'data-tab-switcher-root';
 
 type OverlayGlobal = { [OVERLAY_SINGLETON_KEY]?: string };
 type OverlayScope = typeof globalThis & OverlayGlobal;
@@ -29,13 +30,16 @@ export function createOverlayHost(css: string): HTMLElement {
   const shadow = host.attachShadow({ mode: 'open' });
   applyShadowStyles(shadow, css);
 
-  const placeholder = document.createElement('div');
-  placeholder.className =
-    'pointer-events-auto m-6 inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground shadow-lg';
-  placeholder.textContent = 'Tab Switcher overlay placeholder';
-  shadow.append(placeholder);
+  const mountPoint = document.createElement('div');
+  mountPoint.setAttribute(OVERLAY_MOUNT_ATTRIBUTE, '');
+  mountPoint.className = 'pointer-events-auto';
+  shadow.append(mountPoint);
 
   return host;
+}
+
+export function getOverlayMountPoint(host: HTMLElement): HTMLElement | null {
+  return host.shadowRoot?.querySelector<HTMLElement>(`[${OVERLAY_MOUNT_ATTRIBUTE}]`) ?? null;
 }
 
 /**
@@ -62,4 +66,15 @@ export function mountOverlay(css: string): HTMLElement | null {
   scope[OVERLAY_SINGLETON_KEY] = host.id;
 
   return host;
+}
+
+/** Removes the host and clears the singleton marker before the next mount. */
+export function removeOverlay(host: HTMLElement | null): void {
+  const scope = globalThis as OverlayScope;
+
+  host?.remove();
+
+  if (!scope[OVERLAY_SINGLETON_KEY] || !document.getElementById(scope[OVERLAY_SINGLETON_KEY])) {
+    delete scope[OVERLAY_SINGLETON_KEY];
+  }
 }

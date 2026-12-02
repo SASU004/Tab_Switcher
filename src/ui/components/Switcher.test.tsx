@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabSummary, ThumbnailMap } from '@/types/extension';
 import { ThemeProvider } from '@/ui/themes/ThemeProvider';
@@ -10,22 +10,38 @@ const TABS: TabSummary[] = [
   { tabId: 3, windowId: 20, title: 'Music', favIconUrl: null },
 ];
 
+interface RenderOptions {
+  thumbnails?: ThumbnailMap;
+  initialSelectedTabId?: number | null;
+  advanceSignal?: number;
+  releaseSignal?: number;
+  reduceMotion?: boolean;
+  onCommitStart?: () => void;
+}
+
 function renderSwitcher(
   tabs: readonly TabSummary[] = TABS,
-  thumbnails?: ThumbnailMap,
+  options: RenderOptions = {},
 ) {
   const onActivate = vi.fn();
-  const onCancel = vi.fn();
   const view = render(
-    <Switcher
-      tabs={tabs}
-      thumbnails={thumbnails}
-      onActivate={onActivate}
-      onCancel={onCancel}
-    />,
+    <ThemeProvider
+      themeName="midnight"
+      reduceMotion={options.reduceMotion ?? true}
+    >
+      <Switcher
+        tabs={tabs}
+        thumbnails={options.thumbnails}
+        initialSelectedTabId={options.initialSelectedTabId}
+        advanceSignal={options.advanceSignal}
+        releaseSignal={options.releaseSignal}
+        onCommitStart={options.onCommitStart}
+        onActivate={onActivate}
+      />
+    </ThemeProvider>,
   );
 
-  return { ...view, onActivate, onCancel };
+  return { ...view, onActivate };
 }
 
 function options(): HTMLElement[] {
@@ -51,6 +67,18 @@ describe('Switcher', () => {
     );
   });
 
+  it('starts on the supplied next MRU tab', () => {
+    renderSwitcher(TABS, { initialSelectedTabId: 2 });
+
+    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('applies an advance that arrived before the first render', () => {
+    renderSwitcher(TABS, { initialSelectedTabId: 2, advanceSignal: 1 });
+
+    expect(options()[2]).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('moves the selection with arrows and Tab', () => {
     renderSwitcher();
 
@@ -68,21 +96,40 @@ describe('Switcher', () => {
     expect(screen.getByRole('listbox')).toHaveFocus();
   });
 
-  it('closes when the tab becomes hidden', () => {
-    const { onCancel } = renderSwitcher();
+  it('clamps arrow navigation instead of wrapping', () => {
+    renderSwitcher();
 
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      value: 'hidden',
-    });
-    fireEvent(document, new Event('visibilitychange'));
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
 
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'End' });
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(options()[2]).toHaveAttribute('aria-selected', 'true');
+  });
 
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      value: 'visible',
-    });
+  it('wraps command-driven advancement from the last tab to the first', () => {
+    const { rerender } = renderSwitcher(TABS, { advanceSignal: 0 });
+
+    rerender(
+      <ThemeProvider themeName="midnight" reduceMotion>
+        <Switcher tabs={TABS} advanceSignal={1} onActivate={vi.fn()} />
+      </ThemeProvider>,
+    );
+    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
+
+    rerender(
+      <ThemeProvider themeName="midnight" reduceMotion>
+        <Switcher tabs={TABS} advanceSignal={2} onActivate={vi.fn()} />
+      </ThemeProvider>,
+    );
+    expect(options()[2]).toHaveAttribute('aria-selected', 'true');
+
+    rerender(
+      <ThemeProvider themeName="midnight" reduceMotion>
+        <Switcher tabs={TABS} advanceSignal={3} onActivate={vi.fn()} />
+      </ThemeProvider>,
+    );
+    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('jumps to the first and last entries with Home and End', () => {
@@ -108,31 +155,48 @@ describe('Switcher', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it('activates the selected tab on Enter', () => {
-    const { onActivate, onCancel } = renderSwitcher();
+  it('activates the selected tab on Enter', async () => {
+    const { onActivate } = renderSwitcher();
 
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     fireEvent.keyDown(window, { key: 'Enter' });
 
-    expect(onActivate).toHaveBeenCalledWith(2, 20);
-    expect(onCancel).not.toHaveBeenCalled();
+    await waitFor(() => expect(onActivate).toHaveBeenCalledWith(2, 20));
   });
 
-  it('cancels on Escape without activating', () => {
-    const { onActivate, onCancel } = renderSwitcher();
+  it('does not exit when Escape is pressed', () => {
+    const { onActivate } = renderSwitcher();
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
-    expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onActivate).not.toHaveBeenCalled();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 
-  it('activates a clicked entry', () => {
-    const { onActivate } = renderSwitcher();
+  it('activates the selection when the Alt-release signal arrives', async () => {
+    const { onActivate } = renderSwitcher(TABS, { initialSelectedTabId: 2, releaseSignal: 1 });
+
+    await waitFor(() => expect(onActivate).toHaveBeenCalledWith(2, 20));
+  });
+
+  it('activates a clicked entry and starts dismissing', async () => {
+    const onCommitStart = vi.fn();
+    const { onActivate } = renderSwitcher(TABS, { onCommitStart });
 
     fireEvent.click(options()[2] as HTMLElement);
 
-    expect(onActivate).toHaveBeenCalledWith(3, 20);
+    expect(onCommitStart).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onActivate).toHaveBeenCalledWith(3, 20));
+  });
+
+  it('ignores a second activation while dismissing', async () => {
+    const { onActivate } = renderSwitcher();
+
+    fireEvent.click(options()[0] as HTMLElement);
+    fireEvent.click(options()[1] as HTMLElement);
+
+    await waitFor(() => expect(onActivate).toHaveBeenCalledTimes(1));
+    expect(onActivate).toHaveBeenCalledWith(1, 10);
   });
 
   it('moves focus into the listbox and restores it on unmount', () => {
@@ -153,7 +217,7 @@ describe('Switcher', () => {
 
   it('renders cached thumbnails and removes them on unmount', () => {
     const thumb = 'data:image/jpeg;base64,abc';
-    const { container, unmount } = renderSwitcher(TABS, { 1: thumb });
+    const { container, unmount } = renderSwitcher(TABS, { thumbnails: { 1: thumb } });
 
     expect(container.querySelector(`img[src="${thumb}"]`)).not.toBeNull();
 
@@ -174,7 +238,7 @@ describe('Switcher', () => {
   it('restyles the modal immediately when the theme changes', () => {
     const { rerender } = render(
       <ThemeProvider themeName="minimal">
-        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+        <Switcher tabs={TABS} onActivate={vi.fn()} />
       </ThemeProvider>,
     );
 
@@ -182,7 +246,7 @@ describe('Switcher', () => {
 
     rerender(
       <ThemeProvider themeName="midnight">
-        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+        <Switcher tabs={TABS} onActivate={vi.fn()} />
       </ThemeProvider>,
     );
 
@@ -193,7 +257,7 @@ describe('Switcher', () => {
   it('disables its animation when reduce motion is enabled', () => {
     render(
       <ThemeProvider themeName="midnight" reduceMotion>
-        <Switcher tabs={TABS} onActivate={vi.fn()} onCancel={vi.fn()} />
+        <Switcher tabs={TABS} onActivate={vi.fn()} />
       </ThemeProvider>,
     );
 

@@ -35,6 +35,20 @@ describe('useSwitcher', () => {
     expect(result.current.selectedIndex).toBe(0);
   });
 
+  it('starts on the supplied initial tab instead of the active tab', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3), 2));
+
+    expect(result.current.selectedTabId).toBe(2);
+    expect(result.current.selectedIndex).toBe(1);
+  });
+
+  it('ignores an initial tab that is no longer in the list', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3), 99));
+
+    expect(result.current.selectedTabId).toBe(1);
+    expect(result.current.selectedIndex).toBe(0);
+  });
+
   it('selects the first tab once the list arrives', () => {
     const { result, rerender } = renderHook(({ list }) => useSwitcher(list), {
       initialProps: { list: tabs() },
@@ -116,6 +130,29 @@ describe('useSwitcher', () => {
     act(() => result.current.selectPrevious());
     act(() => result.current.selectPrevious());
     expect(result.current.selectedTabId).toBe(1);
+  });
+
+  it('wraps command-driven advancement from the last tab to the first', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3), 2));
+
+    act(() => result.current.selectNextCircular());
+    expect(result.current.selectedTabId).toBe(3);
+
+    act(() => result.current.selectNextCircular());
+    expect(result.current.selectedTabId).toBe(1);
+
+    act(() => result.current.selectNextCircular());
+    expect(result.current.selectedTabId).toBe(2);
+  });
+
+  it('advances several entries at once for buffered commands', () => {
+    const { result } = renderHook(() => useSwitcher(tabs(1, 2, 3), 2));
+
+    act(() => result.current.selectNextCircularBy(2));
+    expect(result.current.selectedTabId).toBe(1);
+
+    act(() => result.current.selectNextCircularBy(4));
+    expect(result.current.selectedTabId).toBe(2);
   });
 
   it('jumps to the first and last entries', () => {

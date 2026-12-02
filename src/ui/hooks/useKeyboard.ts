@@ -1,13 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /** Navigation actions produced by a single key press (REBUILD_PLAN.md, Phase 4). */
-export type SwitcherKeyAction =
-  | 'next'
-  | 'previous'
-  | 'first'
-  | 'last'
-  | 'confirm'
-  | 'cancel';
+export type SwitcherKeyAction = 'next' | 'previous' | 'first' | 'last' | 'confirm';
 
 type KeyEventShape = Pick<
   KeyboardEvent,
@@ -43,9 +37,6 @@ export function mapSwitcherKey(event: KeyEventShape): SwitcherKeyAction | null {
       return 'last';
     case 'Enter':
       return 'confirm';
-    case 'Escape':
-    case 'Esc':
-      return 'cancel';
     default:
       return null;
   }
@@ -58,7 +49,6 @@ export interface UseKeyboardOptions {
   onFirst: () => void;
   onLast: () => void;
   onConfirm: () => void;
-  onCancel: () => void;
 }
 
 /**
@@ -104,9 +94,6 @@ export function useKeyboard(options: UseKeyboardOptions): void {
           break;
         case 'confirm':
           handlers.onConfirm();
-          break;
-        case 'cancel':
-          handlers.onCancel();
           break;
       }
     };
