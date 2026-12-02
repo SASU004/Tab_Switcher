@@ -49,18 +49,17 @@ export function moveToFront(
   return clamp([tabId, ...order.filter((id) => id !== tabId)], maxEntries);
 }
 
-/** Appends a new tab to the end, removing any stale duplicate entry first. */
+/**
+ * Appends a new tab to the end, removing any stale duplicate entry first.
+ * At capacity, eviction always drops the least-recently-used entry (the last
+ * element), never the front of the order.
+ */
 export function appendToEnd(
   order: MruOrder,
   tabId: TabId,
   maxEntries = MAX_MRU_ENTRIES,
 ): TabId[] {
-  if (maxEntries <= 0) {
-    return [];
-  }
-
-  const appended = [...order.filter((id) => id !== tabId), tabId];
-  return appended.slice(-maxEntries);
+  return clamp([...order.filter((id) => id !== tabId), tabId], maxEntries);
 }
 
 export function removeTab(order: MruOrder, tabId: TabId): TabId[] {

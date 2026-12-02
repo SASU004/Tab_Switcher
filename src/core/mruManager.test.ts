@@ -51,8 +51,17 @@ describe('MRU ordering operations', () => {
     expect(moveToFront([1, 2], 9)).toEqual([9, 1, 2]);
   });
 
-  it('evicts the least recently used tab when full', () => {
+  it('evicts the least recently used tab from the end when full', () => {
     expect(moveToFront([1, 2, 3], 4, 3)).toEqual([4, 1, 2]);
+    expect(appendToEnd([1, 2, 3], 4, 3)).toEqual([1, 2, 3]);
+  });
+
+  it('never evicts the front of the order', () => {
+    const order = [1, 2, 3, 4, 5];
+
+    expect(moveToFront(order, 6, 5)).toEqual([6, 1, 2, 3, 4]);
+    expect(appendToEnd(order, 6, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(moveToFront([1, 2, 3, 4, 5], 2, 5)).toEqual([2, 1, 3, 4, 5]);
   });
 
   it('appends new tabs to the end and re-appends duplicates', () => {
@@ -60,8 +69,10 @@ describe('MRU ordering operations', () => {
     expect(appendToEnd([1, 2, 3], 2)).toEqual([1, 3, 2]);
   });
 
-  it('caps the appended order', () => {
-    expect(appendToEnd([1, 2, 3], 4, 3)).toEqual([2, 3, 4]);
+  it('caps the appended order at the least recently used end', () => {
+    expect(appendToEnd([1, 2, 3], 4, 3)).toEqual([1, 2, 3]);
+    expect(appendToEnd([1, 2, 3], 2, 2)).toEqual([1, 3]);
+    expect(appendToEnd([1, 2, 3], 4, 0)).toEqual([]);
   });
 
   it('removes a tab and compacts the order', () => {

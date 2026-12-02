@@ -146,7 +146,8 @@ describe('worker wake validation', () => {
   });
 });
 
-describe('session reconstruction', () => {  it('discards IDs from the previous browser session', async () => {
+describe('session reconstruction', () => {
+  it('discards IDs from the previous browser session', async () => {
     seedStorage([9, 8]);
 
     await expect(reconstructMruFromLiveTabs()).resolves.toEqual([1, 2, 3]);
