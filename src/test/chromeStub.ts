@@ -44,6 +44,35 @@ export type RuntimeMessageListener = (
   sendResponse: (response?: unknown) => void,
 ) => unknown;
 
+export interface EventStub<TArgs extends unknown[]> {
+  listeners: Array<(...args: TArgs) => void>;
+  addListener: ReturnType<typeof vi.fn>;
+  removeListener: ReturnType<typeof vi.fn>;
+  emit: (...args: TArgs) => void;
+}
+
+export function createEventStub<TArgs extends unknown[]>(): EventStub<TArgs> {
+  const listeners: Array<(...args: TArgs) => void> = [];
+
+  return {
+    listeners,
+    addListener: vi.fn((listener: (...args: TArgs) => void) => {
+      listeners.push(listener);
+    }),
+    removeListener: vi.fn((listener: (...args: TArgs) => void) => {
+      const index = listeners.indexOf(listener);
+      if (index >= 0) {
+        listeners.splice(index, 1);
+      }
+    }),
+    emit: (...args: TArgs) => {
+      for (const listener of [...listeners]) {
+        listener(...args);
+      }
+    },
+  };
+}
+
 export function installChromeStub() {
   const local = createStorageArea();
   const session = createStorageArea();
@@ -53,6 +82,18 @@ export function installChromeStub() {
     storage: { local: local.area, session: session.area },
     commands: {
       getAll: vi.fn((): Promise<chrome.commands.Command[]> => Promise.resolve([])),
+    },
+    tabs: {
+      query: vi.fn(
+        (_queryInfo?: chrome.tabs.QueryInfo): Promise<chrome.tabs.Tab[]> => Promise.resolve([]),
+      ),
+      onActivated: createEventStub<[chrome.tabs.OnActivatedInfo]>(),
+      onCreated: createEventStub<[chrome.tabs.Tab]>(),
+      onRemoved: createEventStub<[number, chrome.tabs.OnRemovedInfo]>(),
+    },
+    windows: {
+      WINDOW_ID_NONE: -1,
+      onFocusChanged: createEventStub<[number]>(),
     },
     runtime: {
       id: 'test-extension-id',

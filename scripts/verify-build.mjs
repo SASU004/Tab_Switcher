@@ -112,6 +112,14 @@ if (failures.length === 0) {
     'serviceWorker.js registers the action click handler',
     serviceWorkerSource.includes('onClicked'),
   );
+  check(
+    'serviceWorker.js registers tab/window lifecycle tracking',
+    serviceWorkerSource.includes('onActivated') && serviceWorkerSource.includes('onFocusChanged'),
+  );
+  check(
+    'serviceWorker.js persists MRU order and reconstructs on startup',
+    serviceWorkerSource.includes('mruOrder') && serviceWorkerSource.includes('onStartup'),
+  );
 
   const distFiles = readdirSync(distDir, { recursive: true }).filter(
     (file) => typeof file === 'string' && statSync(join(distDir, file)).isFile(),

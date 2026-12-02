@@ -5,6 +5,9 @@ import { isRecord } from './guards';
 /** Single key holding the persisted settings record in `chrome.storage.local`. */
 export const SETTINGS_STORAGE_KEY = 'settings';
 
+/** Single key holding the persisted MRU tab-ID array in `chrome.storage.local`. */
+export const MRU_STORAGE_KEY = 'mruOrder';
+
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   selectedThemeName: null,
   reduceMotion: false,
