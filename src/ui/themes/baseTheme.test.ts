@@ -103,6 +103,7 @@ describe('themeToCssVariables', () => {
     const variables = themeToCssVariables(DEFAULT_THEME);
 
     expect(variables['--theme-surface']).toBe('rgba(31, 41, 55, 0.88)');
+    expect(variables['--theme-surface-solid']).toBe('rgb(31, 41, 55)');
     expect(variables['--theme-blur']).toBe('12px');
     expect(variables['--theme-accent']).toBe('#00a8e8');
     expect(variables['--theme-animation-duration']).toBe('250ms');

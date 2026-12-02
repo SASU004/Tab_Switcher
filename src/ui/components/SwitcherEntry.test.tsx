@@ -31,6 +31,7 @@ describe('SwitcherEntry', () => {
 
     expect(option).toHaveTextContent('Docs');
     expect(option).toHaveAttribute('aria-selected', 'true');
+    expect(option).toHaveAttribute('data-selected', 'true');
     expect(option.className).toContain('ring-2');
   });
 
@@ -41,6 +42,42 @@ describe('SwitcherEntry', () => {
 
     expect(images).toHaveLength(1);
     expect(images[0]).toHaveAttribute('src', THUMB);
+    expect(images[0]?.className).toContain('tab-switcher-thumbnail');
+  });
+
+  it('keeps the same preview and title structure with or without a thumbnail', () => {
+    const { container, rerender } = render(
+      <SwitcherEntry
+        id="entry-1"
+        tab={entry()}
+        selected={false}
+        thumbnail={THUMB}
+        onActivate={vi.fn()}
+      />,
+    );
+
+    const withThumbnail = container.querySelector('[role="option"]') as HTMLElement;
+    const preview = withThumbnail.querySelector('[data-switcher-preview]') as HTMLElement;
+
+    expect(preview).not.toBeNull();
+    expect(preview.style.aspectRatio).toBe('16 / 10');
+    expect(withThumbnail.querySelector('[data-switcher-title]')).not.toBeNull();
+
+    rerender(
+      <SwitcherEntry
+        id="entry-1"
+        tab={entry()}
+        selected={false}
+        thumbnail={null}
+        onActivate={vi.fn()}
+      />,
+    );
+
+    const withoutThumbnail = container.querySelector('[role="option"]') as HTMLElement;
+
+    expect(withoutThumbnail.querySelector('[data-switcher-preview]')).not.toBeNull();
+    expect(withoutThumbnail.querySelector('[data-switcher-title]')).not.toBeNull();
+    expect(withoutThumbnail).toHaveAttribute('data-has-thumbnail', 'false');
   });
 
   it('renders the favicon when no thumbnail is available', () => {
@@ -63,6 +100,30 @@ describe('SwitcherEntry', () => {
     );
   });
 
+  it('recovers when a new thumbnail arrives after an earlier failure', () => {
+    const secondThumb = 'data:image/jpeg;base64,second';
+    const { rerender } = renderEntry(entry(), THUMB);
+
+    fireEvent.error(screen.getByRole('option').querySelector('img') as HTMLImageElement);
+
+    expect(screen.getByRole('option').querySelector('img')).toBeNull();
+
+    rerender(
+      <SwitcherEntry
+        id="entry-1"
+        tab={entry()}
+        selected={false}
+        thumbnail={secondThumb}
+        onActivate={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('option').querySelector('img')).toHaveAttribute(
+      'src',
+      secondThumb,
+    );
+  });
+
   it('falls back to title-only when the favicon fails', () => {
     renderEntry(entry({ title: 'mail', favIconUrl: 'https://example.com/missing.ico' }));
 
@@ -72,11 +133,45 @@ describe('SwitcherEntry', () => {
     expect(screen.getByRole('option')).toHaveTextContent('mail');
   });
 
+  it('recovers when the favicon changes after a failure', () => {
+    const nextFavicon = 'https://example.com/next.ico';
+    const { rerender } = renderEntry(
+      entry({ favIconUrl: 'https://example.com/missing.ico' }),
+    );
+
+    fireEvent.error(screen.getByRole('option').querySelector('img') as HTMLImageElement);
+
+    expect(screen.getByRole('option').querySelector('img')).toBeNull();
+
+    rerender(
+      <SwitcherEntry
+        id="entry-1"
+        tab={entry({ favIconUrl: nextFavicon })}
+        selected={false}
+        onActivate={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('option').querySelector('img')).toHaveAttribute(
+      'src',
+      nextFavicon,
+    );
+  });
+
   it('renders a placeholder glyph for an untitled tab', () => {
     renderEntry(entry({ title: '   ' }));
 
     expect(screen.getByRole('option')).toHaveTextContent('U');
     expect(screen.getByRole('option')).toHaveTextContent('Untitled tab');
+  });
+
+  it('renders long titles in a two-line clamped title strip', () => {
+    renderEntry(entry({ title: 'A very long tab title '.repeat(12) }));
+
+    const title = screen.getByRole('option').querySelector('.tab-switcher-card-title');
+
+    expect(title).not.toBeNull();
+    expect(title).toHaveTextContent('A very long tab title');
   });
 
   it('activates on click', () => {

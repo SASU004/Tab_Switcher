@@ -99,10 +99,13 @@ export function themeShadow(theme: BaseTheme): string {
 /** CSS custom properties consumed by Tailwind tokens and theme components. */
 export function themeToCssVariables(theme: BaseTheme): Record<`--${string}`, string> {
   const surface = toRgba(theme.surfaceColor, theme.surfaceOpacity);
+  const solidSurface = toRgba(theme.surfaceColor, 1);
   const radius = theme.borderRadius;
 
   return {
     '--theme-surface': surface,
+    // Opaque fallback used when `backdrop-filter` is unavailable.
+    '--theme-surface-solid': solidSurface,
     '--theme-surface-gradient': theme.surfaceGradient ?? 'none',
     '--theme-blur': `${theme.blurStrength}px`,
     '--theme-border': theme.borderColor,

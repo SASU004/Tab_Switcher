@@ -4,7 +4,10 @@ import type { TabSummary, ThumbnailMap } from '@/types/extension';
 import { useKeyboard } from '@/ui/hooks/useKeyboard';
 import { useSwitcher } from '@/ui/hooks/useSwitcher';
 import { getThumbnailForTab } from '@/ui/lib/utils';
-import { themeShadow } from '@/ui/themes/baseTheme';
+import {
+  SWITCHER_RAIL_PADDING,
+  computeSwitcherLayout,
+} from '@/ui/lib/switcherLayout';
 import { getThemeMotion, useTheme } from '@/ui/themes/themeContext';
 import { SwitcherEntry } from './SwitcherEntry';
 
@@ -24,9 +27,35 @@ export interface SwitcherProps {
   onActivate: (tabId: number, windowId: number) => void;
 }
 
+/** Tracks the visual viewport so the card grid can react to zoom and resizes. */
+function useViewportSize(): { width: number; height: number } {
+  const [size, setSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 1280 : window.innerWidth,
+    height: typeof window === 'undefined' ? 800 : window.innerHeight,
+  }));
+
+  useEffect(() => {
+    const update = () => {
+      setSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    window.visualViewport?.addEventListener('resize', update);
+
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      window.visualViewport?.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return size;
+}
+
 /**
- * Switcher modal shell: MRU list, selection state, keyboard navigation, focus
- * trap and focus restoration (REBUILD_PLAN.md, Phase 4).
+ * Switcher modal shell: MRU card rail, selection state, keyboard navigation,
+ * focus trap and focus restoration (REBUILD_PLAN.md, Phase 4).
  *
  * Releasing Alt is the confirmation path: the content script increments
  * `releaseSignal`, the selected tab animates out, and only then is `onActivate`
@@ -49,8 +78,14 @@ export function Switcher({
   const targetRef = useRef<{ tabId: number; windowId: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const idPrefix = useId();
+  const viewport = useViewportSize();
   const { theme, animationsEnabled } = useTheme();
   const motionTransition = getThemeMotion(theme, animationsEnabled);
+  const layout = computeSwitcherLayout({
+    tabCount: tabs.length,
+    viewportWidth: viewport.width,
+    viewportHeight: viewport.height,
+  });
   const {
     selectedTabId,
     selectedIndex,
@@ -162,9 +197,25 @@ export function Switcher({
   const selectedEntryId =
     selectedTabId === null ? undefined : `${idPrefix}-tab-${selectedTabId}`;
 
+  // Keep the selected card visible when the MRU rail grows past the viewport.
+  useEffect(() => {
+    if (selectedEntryId === undefined) {
+      return;
+    }
+
+    const node = listRef.current?.querySelector<HTMLElement>(`[id="${selectedEntryId}"]`);
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: animationsEnabled ? 'smooth' : 'auto',
+      });
+    }
+  }, [selectedEntryId, animationsEnabled]);
+
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 p-6"
+      className="tab-switcher-scrim fixed inset-0 z-50 flex items-center justify-center overflow-hidden p-4 sm:p-6"
       initial={animationsEnabled ? { opacity: 0 } : false}
       animate={{ opacity: closing ? 0 : 1 }}
       transition={motionTransition}
@@ -180,37 +231,53 @@ export function Switcher({
         aria-label="Open tabs"
         aria-activedescendant={selectedEntryId}
         tabIndex={-1}
-        className={`max-h-[70vh] w-[min(90vw,36rem)] overflow-y-auto rounded-xl border border-border bg-popover p-2 text-popover-foreground outline-none ${
+        data-columns={layout.columns}
+        data-rows={layout.rows}
+        data-scrollable={layout.scrollable ? 'true' : 'false'}
+        className={`tab-switcher-panel flex max-w-full flex-col overflow-hidden p-6 text-popover-foreground outline-none ${
           closing ? 'pointer-events-none' : ''
         }`}
         style={{
-          backdropFilter: `blur(${theme.blurStrength}px)`,
-          backgroundImage: theme.surfaceGradient,
-          boxShadow: themeShadow(theme),
+          width: layout.panelWidth,
+          maxHeight: layout.panelMaxHeight,
+          backdropFilter: `blur(${theme.blurStrength}px) saturate(1.08)`,
         }}
-        initial={animationsEnabled ? { opacity: 0, scale: 0.98, y: -6 } : false}
-        animate={
-          closing
-            ? { opacity: 0, scale: 0.98, y: -6 }
-            : { opacity: 1, scale: 1, y: 0 }
-        }
+        initial={animationsEnabled ? { scale: 0.96, y: 12 } : false}
+        animate={closing ? { scale: 0.97, y: 8 } : { scale: 1, y: 0 }}
         transition={motionTransition}
       >
-        <ul role="presentation" className="flex flex-col gap-0.5">
-          {tabs.map((tab, index) => (
-            <SwitcherEntry
-              key={tab.tabId}
-              id={`${idPrefix}-tab-${tab.tabId}`}
-              tab={tab}
-              selected={index === selectedIndex}
-              thumbnail={getThumbnailForTab(thumbnails, tab.tabId)}
-              onActivate={(tabId) => requestActivation(tabId, tab.windowId)}
-            />
-          ))}
-        </ul>
-        {tabs.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">No open tabs</p>
-        )}
+        <div
+          className="tab-switcher-scroll min-h-0 flex-1"
+          style={{
+            padding: SWITCHER_RAIL_PADDING,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+          }}
+        >
+          <ul
+            role="presentation"
+            className="grid"
+            style={{
+              gridTemplateColumns: `repeat(${layout.columns}, minmax(0, ${layout.cardWidth}px))`,
+              gap: layout.gap,
+              justifyContent: 'center',
+            }}
+          >
+            {tabs.map((tab, index) => (
+              <SwitcherEntry
+                key={tab.tabId}
+                id={`${idPrefix}-tab-${tab.tabId}`}
+                tab={tab}
+                selected={index === selectedIndex}
+                thumbnail={getThumbnailForTab(thumbnails, tab.tabId)}
+                onActivate={(tabId) => requestActivation(tabId, tab.windowId)}
+              />
+            ))}
+          </ul>
+          {tabs.length === 0 && (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">No open tabs</p>
+          )}
+        </div>
       </motion.div>
     </motion.div>
   );
