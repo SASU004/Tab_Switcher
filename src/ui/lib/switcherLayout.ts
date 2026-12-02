@@ -12,6 +12,12 @@ export const SWITCHER_GAP = 16;
 export const SWITCHER_PANEL_PADDING = 24;
 /** Extra room around the card rail for selection glow and scale. */
 export const SWITCHER_RAIL_PADDING = 12;
+/**
+ * Extra paint room outside the rail's scroll viewport. The selected card's
+ * glow is wider than the rail padding, so the scroll container is expanded
+ * into the panel padding with matching padding; card positions stay identical.
+ */
+export const SWITCHER_GLOW_GUTTER = 20;
 export const SWITCHER_VIEWPORT_MARGIN = 24;
 export const SWITCHER_MAX_WIDTH = 1600;
 export const SWITCHER_MIN_CARD_WIDTH = 148;

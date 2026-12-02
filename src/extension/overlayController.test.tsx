@@ -247,6 +247,25 @@ describe('overlay lifecycle', () => {
     );
   });
 
+  it('does not reuse stale tab data after a close and reopen', async () => {
+    invoke('show');
+    await sendTabData();
+    expect(overlayOptions()).toHaveLength(2);
+
+    dispatch({ type: 'switcher-close' });
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(0);
+
+    expect(invoke('show')).toBe(true);
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(1);
+
+    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+    expect(overlayOptions()).toHaveLength(0);
+    expect(shadow?.querySelector('[role="listbox"]')).toBeNull();
+
+    await sendTabData();
+    expect(overlayOptions()).toHaveLength(2);
+  });
+
   it('cancels instead of activating when the window loses focus', async () => {
     invoke('show');
     await sendTabData();

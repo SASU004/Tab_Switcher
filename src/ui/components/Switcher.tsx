@@ -5,6 +5,7 @@ import { useKeyboard } from '@/ui/hooks/useKeyboard';
 import { useSwitcher } from '@/ui/hooks/useSwitcher';
 import { getThumbnailForTab } from '@/ui/lib/utils';
 import {
+  SWITCHER_GLOW_GUTTER,
   SWITCHER_RAIL_PADDING,
   computeSwitcherLayout,
 } from '@/ui/lib/switcherLayout';
@@ -260,7 +261,11 @@ export function Switcher({
         <div
           className="tab-switcher-scroll min-h-0 flex-1"
           style={{
-            padding: SWITCHER_RAIL_PADDING,
+            // Expand the scroll clip box into the panel padding, then add the
+            // same amount back as padding so card positions are unchanged.
+            margin: -SWITCHER_GLOW_GUTTER,
+            padding: SWITCHER_RAIL_PADDING + SWITCHER_GLOW_GUTTER,
+            scrollPadding: SWITCHER_RAIL_PADDING + SWITCHER_GLOW_GUTTER,
             overflowY: 'auto',
             overflowX: 'hidden',
           }}

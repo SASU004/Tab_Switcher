@@ -63,6 +63,41 @@ describe('createOverlayHost', () => {
     expect(host.shadowRoot?.querySelector(`[${OVERLAY_MOUNT_ATTRIBUTE}]`)).toBe(mountPoint);
     expect(mountPoint?.className).toContain('pointer-events-auto');
   });
+
+  it('pins critical host properties against interfering page styles', () => {
+    const host = createOverlayHost(CSS);
+    const expected: Array<[property: string, value: string]> = [
+      ['position', 'fixed'],
+      ['inset', '0px'],
+      ['display', 'block'],
+      ['visibility', 'visible'],
+      ['z-index', '2147483647'],
+      ['pointer-events', 'none'],
+      ['overflow', 'visible'],
+      ['transform', 'none'],
+      ['filter', 'none'],
+      ['isolation', 'isolate'],
+    ];
+
+    for (const [property, value] of expected) {
+      expect(host.style.getPropertyValue(property)).toBe(value);
+      expect(host.style.getPropertyPriority(property)).toBe('important');
+    }
+
+    expect(host.style.getPropertyValue('all')).toBe('initial');
+    expect(host.style.getPropertyPriority('all')).toBe('important');
+    expect(host.style.getPropertyValue('font-family')).toContain('var(--font-sans');
+  });
+
+  it('keeps its stylesheet inside the shadow root', () => {
+    const headStylesBefore = document.head.querySelectorAll('style').length;
+    const host = createOverlayHost(CSS);
+
+    document.body.append(host);
+
+    expect(document.head.querySelectorAll('style').length).toBe(headStylesBefore);
+    expect(readShadowCss(host)).toContain('--background');
+  });
 });
 
 describe('mountOverlay', () => {
@@ -81,6 +116,55 @@ describe('mountOverlay', () => {
     expect(document.querySelectorAll(`#${OVERLAY_HOST_ID}`)).toHaveLength(1);
   });
 
+  it('re-adopts a host when the singleton marker was lost', () => {
+    const first = mountOverlay(CSS);
+    clearSingleton();
+
+    const second = mountOverlay(CSS);
+
+    expect(second).toBe(first);
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(1);
+  });
+
+  it('re-applies isolation when re-adopting an existing host', () => {
+    const first = mountOverlay(CSS);
+    first?.removeAttribute('style');
+    clearSingleton();
+
+    const second = mountOverlay(CSS);
+
+    expect(second).toBe(first);
+    expect(second?.style.getPropertyValue('position')).toBe('fixed');
+    expect(second?.style.getPropertyPriority('position')).toBe('important');
+  });
+
+  it('discards a stale host that has no mount point', () => {
+    const broken = document.createElement('div');
+    broken.setAttribute('data-tab-switcher-host', '');
+    document.body.append(broken);
+    clearSingleton();
+
+    const mounted = mountOverlay(CSS);
+
+    expect(mounted).not.toBe(broken);
+    expect(mounted?.isConnected).toBe(true);
+    expect(broken.isConnected).toBe(false);
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(1);
+  });
+
+  it('removes duplicate stale hosts before mounting', () => {
+    const first = createOverlayHost(CSS);
+    const duplicate = createOverlayHost(CSS);
+    document.body.append(first, duplicate);
+    clearSingleton();
+
+    const mounted = mountOverlay(CSS);
+
+    expect(mounted).toBe(first);
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(1);
+    expect(duplicate.isConnected).toBe(false);
+  });
+
   it('recreates the host when the previous one was removed', () => {
     const first = mountOverlay(CSS);
     first?.remove();
@@ -92,12 +176,14 @@ describe('mountOverlay', () => {
     expect(document.querySelectorAll(`#${OVERLAY_HOST_ID}`)).toHaveLength(1);
   });
 
-  it('removes the host and clears the singleton marker', () => {
+  it('removes every overlay host and clears the singleton marker', () => {
     const host = mountOverlay(CSS);
+    const duplicate = createOverlayHost(CSS);
+    document.body.append(duplicate);
 
     removeOverlay(host);
 
-    expect(document.querySelectorAll(`#${OVERLAY_HOST_ID}`)).toHaveLength(0);
+    expect(document.querySelectorAll(`[data-tab-switcher-host]`)).toHaveLength(0);
     expect(
       (globalThis as unknown as Record<string, unknown>)[OVERLAY_SINGLETON_KEY],
     ).toBeUndefined();

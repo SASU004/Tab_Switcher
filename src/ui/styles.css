@@ -105,10 +105,25 @@
 .tab-switcher-scrim {
   background: radial-gradient(
     120% 120% at 50% 46%,
-    rgba(6, 10, 18, 0.24) 0%,
-    rgba(6, 10, 18, 0.32) 62%,
-    rgba(6, 10, 18, 0.4) 100%
+    rgba(6, 10, 18, 0.22) 0%,
+    rgba(6, 10, 18, 0.3) 62%,
+    rgba(6, 10, 18, 0.38) 100%
   );
+}
+
+/**
+ * Tint the dim layer with the active theme accent. The accent share stays low
+ * so dark themes keep their depth and light themes keep readable contrast.
+ */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .tab-switcher-scrim {
+    background: radial-gradient(
+      120% 120% at 50% 46%,
+      color-mix(in srgb, var(--theme-accent, #00a8e8) 12%, rgba(6, 10, 18, 0.14)) 0%,
+      color-mix(in srgb, var(--theme-accent, #00a8e8) 7%, rgba(6, 10, 18, 0.25)) 62%,
+      color-mix(in srgb, var(--theme-accent, #00a8e8) 4%, rgba(6, 10, 18, 0.35)) 100%
+    );
+  }
 }
 
 .tab-switcher-panel {

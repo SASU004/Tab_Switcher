@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { TabSummary, ThumbnailMap } from '@/types/extension';
-import { computeSwitcherLayout } from '@/ui/lib/switcherLayout';
+import { computeSwitcherLayout, SWITCHER_GLOW_GUTTER, SWITCHER_RAIL_PADDING } from '@/ui/lib/switcherLayout';
 import { ThemeProvider } from '@/ui/themes/ThemeProvider';
 import { Switcher } from './Switcher';
 
@@ -326,6 +326,22 @@ describe('Switcher', () => {
     expect(grid).not.toBeNull();
     expect(grid?.className).toContain('grid');
     expect(listbox).toHaveAttribute('data-columns', '3');
+  });
+
+  it('expands the rail clip box so the selection glow is not cut off', () => {
+    renderSwitcher();
+
+    const rail = screen
+      .getByRole('listbox')
+      .querySelector('.tab-switcher-scroll') as HTMLElement;
+    const gutter = SWITCHER_RAIL_PADDING + SWITCHER_GLOW_GUTTER;
+
+    expect(rail.style.margin).toBe(`-${SWITCHER_GLOW_GUTTER}px`);
+    expect(rail.style.padding).toBe(`${gutter}px`);
+    expect(rail.style.scrollPadding).toBe(`${gutter}px`);
+    // Scrolling still clips at the expanded viewport instead of being removed.
+    expect(rail.style.overflowY).toBe('auto');
+    expect(rail.style.overflowX).toBe('hidden');
   });
 
   it('adapts columns, rows and scrolling to the tab count and viewport', () => {
