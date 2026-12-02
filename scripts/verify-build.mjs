@@ -66,12 +66,28 @@ if (failures.length === 0) {
   );
   check('no host permissions are requested', manifest.host_permissions === undefined);
   check(
+    'incognito is not_allowed',
+    manifest.incognito === 'not_allowed',
+    JSON.stringify(manifest.incognito),
+  );
+  check(
+    'minimum_chrome_version is 112 or newer',
+    typeof manifest.minimum_chrome_version === 'string' &&
+      Number.parseInt(manifest.minimum_chrome_version, 10) >= 112,
+    JSON.stringify(manifest.minimum_chrome_version),
+  );
+  check(
     'service worker is classic serviceWorker.js',
     manifest.background?.service_worker === 'serviceWorker.js' && manifest.background?.type === undefined,
   );
   check('options page is options.html', manifest.options_ui?.page === 'options.html');
   check('action has no popup', manifest.action !== undefined && manifest.action.default_popup === undefined);
   check('open-switcher command is declared', manifest.commands?.['open-switcher'] !== undefined);
+  check(
+    'open-switcher default shortcut is Alt+Q',
+    manifest.commands?.['open-switcher']?.suggested_key?.default === 'Alt+Q',
+    JSON.stringify(manifest.commands?.['open-switcher']?.suggested_key),
+  );
   check(
     'no static content_scripts are declared',
     manifest.content_scripts === undefined,
@@ -107,6 +123,15 @@ if (failures.length === 0) {
 
   const serviceWorkerSource = assertClassicScript('serviceWorker.js');
   const contentScriptSource = assertClassicScript('contentScript.js');
+
+  for (const [file, source] of [
+    ['serviceWorker.js', serviceWorkerSource],
+    ['contentScript.js', contentScriptSource],
+  ]) {
+    check(`${file} has no eval()`, !/\beval\s*\(/.test(source));
+    check(`${file} has no new Function()`, !/\bnew\s+Function\s*\(/.test(source));
+    check(`${file} has no source map reference`, !/sourceMappingURL/.test(source));
+  }
 
   check(
     'contentScript.js mounts a Shadow DOM host',

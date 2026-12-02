@@ -77,17 +77,40 @@ function findTrackedHost(scope: OverlayScope): HTMLElement | null {
   return isOverlayHost(tracked) ? tracked : null;
 }
 
+const SHADOW_STYLE_ATTRIBUTE = 'data-tab-switcher-styles';
+
 function applyShadowStyles(shadow: ShadowRoot, css: string): void {
   try {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
     shadow.adoptedStyleSheets = [sheet];
+    // Drop a fallback <style> left by an older run so it cannot override the
+    // refreshed sheet after an extension reload.
+    for (const stale of shadow.querySelectorAll(`style[${SHADOW_STYLE_ATTRIBUTE}]`)) {
+      stale.remove();
+    }
   } catch {
     // Fallback for environments without constructable stylesheets.
+    const existing = shadow.querySelector<HTMLStyleElement>(
+      `style[${SHADOW_STYLE_ATTRIBUTE}]`,
+    );
+    if (existing) {
+      existing.textContent = css;
+      return;
+    }
+
     const style = document.createElement('style');
+    style.setAttribute(SHADOW_STYLE_ATTRIBUTE, '');
     style.textContent = css;
     shadow.append(style);
   }
+}
+
+function createMountPoint(): HTMLElement {
+  const mountPoint = document.createElement('div');
+  mountPoint.setAttribute(OVERLAY_MOUNT_ATTRIBUTE, '');
+  mountPoint.className = 'pointer-events-auto';
+  return mountPoint;
 }
 
 export function createOverlayHost(css: string): HTMLElement {
@@ -98,11 +121,7 @@ export function createOverlayHost(css: string): HTMLElement {
 
   const shadow = host.attachShadow({ mode: 'open' });
   applyShadowStyles(shadow, css);
-
-  const mountPoint = document.createElement('div');
-  mountPoint.setAttribute(OVERLAY_MOUNT_ATTRIBUTE, '');
-  mountPoint.className = 'pointer-events-auto';
-  shadow.append(mountPoint);
+  shadow.append(createMountPoint());
 
   return host;
 }
@@ -123,8 +142,9 @@ export function mountOverlay(css: string): HTMLElement | null {
   const scope = globalThis as OverlayScope;
   const hosts = findOverlayHosts();
   const existing = findTrackedHost(scope) ?? hosts[0] ?? null;
+  const existingMountPoint = existing ? getOverlayMountPoint(existing) : null;
 
-  if (existing && getOverlayMountPoint(existing)) {
+  if (existing && existingMountPoint) {
     for (const host of hosts) {
       if (host !== existing) {
         host.remove();
@@ -132,6 +152,15 @@ export function mountOverlay(css: string): HTMLElement | null {
     }
 
     applyHostIsolation(existing);
+    if (existing.shadowRoot) {
+      applyShadowStyles(existing.shadowRoot, css);
+    }
+
+    // An orphaned React tree (interrupted session, extension reload) must not
+    // be reused: always replace the container so createRoot starts from a clean
+    // node without another root's internal markers.
+    existingMountPoint.replaceWith(createMountPoint());
+
     if (existing.id !== OVERLAY_HOST_ID) {
       existing.id = OVERLAY_HOST_ID;
     }

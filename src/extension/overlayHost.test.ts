@@ -138,6 +138,33 @@ describe('mountOverlay', () => {
     expect(second?.style.getPropertyPriority('position')).toBe('important');
   });
 
+  it('replaces an orphaned React container when re-adopting a host', () => {
+    const first = mountOverlay(CSS);
+    const mountPoint = getOverlayMountPoint(first as HTMLElement);
+    const orphan = document.createElement('div');
+    orphan.textContent = 'stale overlay';
+    mountPoint?.append(orphan);
+    clearSingleton();
+
+    const second = mountOverlay(CSS);
+    const nextMountPoint = getOverlayMountPoint(second as HTMLElement);
+
+    expect(second).toBe(first);
+    expect(nextMountPoint).not.toBe(mountPoint);
+    expect(nextMountPoint?.childNodes).toHaveLength(0);
+    expect(orphan.isConnected).toBe(false);
+  });
+
+  it('refreshes the shadow stylesheet when re-adopting a host', () => {
+    const first = mountOverlay(CSS);
+    clearSingleton();
+
+    const second = mountOverlay(':host{--background:#000}');
+
+    expect(second).toBe(first);
+    expect(readShadowCss(second as HTMLElement)).toMatch(/--background:\s*#000/);
+  });
+
   it('discards a stale host that has no mount point', () => {
     const broken = document.createElement('div');
     broken.setAttribute('data-tab-switcher-host', '');

@@ -43,13 +43,13 @@ browser.runtime.onStartup.addListener(() => {
 
 /** The extension icon always opens settings; there is no popup. */
 browser.action.onClicked.addListener(() => {
-  void browser.runtime.openOptionsPage();
+  void browser.runtime.openOptionsPage().catch(reportFailure);
 });
 
 /** First install opens the options page so onboarding can run. */
 browser.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') {
-    void browser.runtime.openOptionsPage();
+    void browser.runtime.openOptionsPage().catch(reportFailure);
   }
 });
 
