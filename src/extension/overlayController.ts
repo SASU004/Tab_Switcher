@@ -39,6 +39,12 @@ interface OverlayState {
   releaseSignal: number;
   themeName: string | null;
   reduceMotion: boolean;
+  /**
+   * True once the first tab-data message has arrived. The switcher is not
+   * rendered before this so an empty panel with the default theme never
+   * paints while tab data and settings are still loading.
+   */
+  dataReady: boolean;
   /** True between an invocation and its Alt release/commit. */
   armed: boolean;
   /** Alt was released before the tab data or mount was ready. */
@@ -70,6 +76,7 @@ function createOverlayState(): OverlayState {
     releaseSignal: 0,
     themeName: null,
     reduceMotion: false,
+    dataReady: false,
     armed: false,
     pendingRelease: false,
     committing: false,
@@ -101,7 +108,7 @@ function createOverlayController(css: string): OverlayController {
   };
 
   const render = (): void => {
-    if (!state.root) {
+    if (!state.root || !state.dataReady) {
       return;
     }
 
@@ -153,6 +160,7 @@ function createOverlayController(css: string): OverlayController {
     state.selectedTabId = null;
     state.advanceSignal = 0;
     state.releaseSignal = 0;
+    state.dataReady = false;
     state.armed = false;
     state.pendingRelease = false;
     state.committing = false;
@@ -254,9 +262,17 @@ function createOverlayController(css: string): OverlayController {
   };
 
   const handleTabData = (message: Extract<SwitcherMessage, { type: 'tab-data' }>): void => {
+    // Data for a session that already closed must not be rendered by a later
+    // invocation; the service worker only sends it after `show`, so nothing
+    // is lost by ignoring it while unmounted.
+    if (!isMounted()) {
+      return;
+    }
+
     state.tabs = message.tabs;
     state.selectedTabId = message.selectedTabId;
     state.thumbnails = {};
+    state.dataReady = true;
 
     if (message.themeName !== undefined) {
       state.themeName = message.themeName;
@@ -265,10 +281,8 @@ function createOverlayController(css: string): OverlayController {
       state.reduceMotion = message.reduceMotion;
     }
 
-    if (isMounted()) {
-      render();
-      flushPendingRelease();
-    }
+    render();
+    flushPendingRelease();
   };
 
   const handleThumbnail = (message: Extract<SwitcherMessage, { type: 'thumbnail' }>): void => {

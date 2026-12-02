@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   applyThemeVariables,
   DEFAULT_THEME_NAME,
@@ -11,6 +11,15 @@ import {
   type ThemeContextValue,
   type ThemeProviderProps,
 } from './themeContext';
+
+/** The OS-level motion preference, independent of the extension setting. */
+function systemPrefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 /**
  * Applies the selected theme's CSS variables to a wrapper element so the
@@ -25,6 +34,22 @@ export function ThemeProvider({
   const resolvedName: ThemeName = isThemeName(themeName) ? themeName : DEFAULT_THEME_NAME;
   const theme = getTheme(resolvedName);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  // Read the OS preference before the first paint, then follow live changes.
+  const [systemReduceMotion, setSystemReduceMotion] = useState(systemPrefersReducedMotion);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setSystemReduceMotion(query.matches);
+
+    update();
+    query.addEventListener('change', update);
+
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   useLayoutEffect(() => {
     if (wrapperRef.current) {
@@ -37,9 +62,9 @@ export function ThemeProvider({
       theme,
       themeName: resolvedName,
       reduceMotion,
-      animationsEnabled: !reduceMotion,
+      animationsEnabled: !reduceMotion && !systemReduceMotion,
     }),
-    [theme, resolvedName, reduceMotion],
+    [theme, resolvedName, reduceMotion, systemReduceMotion],
   );
 
   return (

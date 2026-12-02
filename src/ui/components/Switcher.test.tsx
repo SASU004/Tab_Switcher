@@ -223,6 +223,17 @@ describe('Switcher', () => {
     expect(onActivate).toHaveBeenCalledWith(1, 10);
   });
 
+  it('marks the panel as closing while the dismissal animation runs', () => {
+    const onCommitStart = vi.fn();
+    renderSwitcher(TABS, { onCommitStart, reduceMotion: false });
+
+    fireEvent.click(options()[0] as HTMLElement);
+
+    expect(onCommitStart).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('listbox')).toHaveAttribute('data-state', 'closing');
+    expect(screen.getByRole('listbox').className).toContain('pointer-events-none');
+  });
+
   it('moves focus into the listbox and restores it on unmount', () => {
     const pageButton = document.createElement('button');
     pageButton.textContent = 'page';

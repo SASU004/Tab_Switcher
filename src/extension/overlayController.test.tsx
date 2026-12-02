@@ -139,6 +139,24 @@ describe('overlay lifecycle', () => {
     expect(sentMessages().filter((message) => message.type === 'switcher-ready')).toHaveLength(1);
   });
 
+  it('stays blank until tab data and settings arrive', async () => {
+    invoke('show');
+
+    const shadow = document.getElementById(OVERLAY_HOST_ID)?.shadowRoot;
+
+    expect(shadow).not.toBeNull();
+    expect(shadow?.querySelector('[role="listbox"]')).toBeNull();
+    expect(overlayOptions()).toHaveLength(0);
+    expect(shadow?.textContent ?? '').not.toContain('No open tabs');
+
+    await sendTabData();
+
+    expect(shadow?.querySelector('[role="listbox"]')).not.toBeNull();
+    expect(overlayOptions()).toHaveLength(2);
+    // The loaded theme is applied before the first panel paint.
+    expect(shadow?.querySelector('[data-theme="midnight"]')).not.toBeNull();
+  });
+
   it('advances the selection only on an explicit advance command', async () => {
     invoke('show');
     await sendTabData();

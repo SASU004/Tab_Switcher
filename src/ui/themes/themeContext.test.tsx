@@ -1,9 +1,13 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from './ThemeProvider';
 import { getThemeMotion, mapEasingToMotion, useTheme } from './themeContext';
 import { DEFAULT_THEME } from './baseTheme';
 import { midnightTheme } from './midnightTheme';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function ThemeProbe() {
   const { themeName, reduceMotion, animationsEnabled, theme } = useTheme();
@@ -60,6 +64,25 @@ describe('ThemeProvider', () => {
     );
 
     expect(screen.getByTestId('probe')).toHaveTextContent('midnight|true|false');
+  });
+
+  it('honors the operating system reduced-motion preference', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+
+    render(
+      <ThemeProvider themeName="midnight">
+        <ThemeProbe />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('probe')).toHaveTextContent('midnight|false|false');
   });
 });
 

@@ -81,6 +81,12 @@ export function Switcher({
   const viewport = useViewportSize();
   const { theme, animationsEnabled } = useTheme();
   const motionTransition = getThemeMotion(theme, animationsEnabled);
+  // Dismissal is a continuation of the key gesture, so it resolves slightly
+  // faster than the entrance instead of holding the overlay on screen.
+  const exitTransition = {
+    ...motionTransition,
+    duration: Math.min(motionTransition.duration, 0.18),
+  };
   const layout = computeSwitcherLayout({
     tabCount: tabs.length,
     viewportWidth: viewport.width,
@@ -218,7 +224,7 @@ export function Switcher({
       className="tab-switcher-scrim fixed inset-0 z-50 flex items-center justify-center overflow-hidden p-4 sm:p-6"
       initial={animationsEnabled ? { opacity: 0 } : false}
       animate={{ opacity: closing ? 0 : 1 }}
-      transition={motionTransition}
+      transition={closing ? exitTransition : motionTransition}
       onAnimationComplete={() => {
         if (closingRef.current && animationsEnabled) {
           finishActivation();
@@ -234,6 +240,7 @@ export function Switcher({
         data-columns={layout.columns}
         data-rows={layout.rows}
         data-scrollable={layout.scrollable ? 'true' : 'false'}
+        data-state={closing ? 'closing' : 'open'}
         className={`tab-switcher-panel flex max-w-full flex-col overflow-hidden p-6 text-popover-foreground outline-none ${
           closing ? 'pointer-events-none' : ''
         }`}
@@ -242,9 +249,13 @@ export function Switcher({
           maxHeight: layout.panelMaxHeight,
           backdropFilter: `blur(${theme.blurStrength}px) saturate(1.08)`,
         }}
-        initial={animationsEnabled ? { scale: 0.96, y: 12 } : false}
-        animate={closing ? { scale: 0.97, y: 8 } : { scale: 1, y: 0 }}
-        transition={motionTransition}
+        initial={animationsEnabled ? { opacity: 0, scale: 0.985, y: 10 } : false}
+        animate={
+          closing
+            ? { opacity: 0, scale: 0.99, y: 6 }
+            : { opacity: 1, scale: 1, y: 0 }
+        }
+        transition={closing ? exitTransition : motionTransition}
       >
         <div
           className="tab-switcher-scroll min-h-0 flex-1"

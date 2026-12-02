@@ -46,6 +46,7 @@ export function SwitcherEntry({
     '--switcher-card-accent': theme.accentColor,
     '--switcher-card-selection': theme.selectionBackground,
     '--switcher-thumb-duration': animationsEnabled ? `${theme.animationDuration}ms` : '0ms',
+    '--switcher-selection-duration': animationsEnabled ? `${theme.animationDuration}ms` : '0ms',
     transitionDuration: animationsEnabled ? `${theme.animationDuration}ms` : '0ms',
     transitionTimingFunction: theme.animationEasing,
   } as CSSProperties;
